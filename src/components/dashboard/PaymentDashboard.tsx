@@ -4,6 +4,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, Wallet, Settings2, Clock, FileText } from "lucide-react";
 import { toast } from "sonner";
 import { getPaymentSnapshot, paymentOperation } from "@/lib/payments.functions";
+import { getFraudRisk } from "@/lib/fraud-risk.functions";
+import { FraudRiskBadge } from "@/components/dashboard/FraudRiskBadge";
 import { money, paymentStatus, type FinancialRow, type PaymentSnapshot } from "@/lib/payment-types";
 import { useAuth } from "@/lib/auth-store";
 import { Button } from "@/components/ui/button";
@@ -72,6 +74,12 @@ export function PaymentDashboard({ admin = false }: { admin?: boolean }) {
     queryKey: ["finance", admin, user],
     queryFn: () => fetch({ data: { admin } }),
     refetchInterval: 60000,
+  });
+  const fetchRisk = useServerFn(getFraudRisk);
+  const { data: risks } = useQuery({
+    queryKey: ["fraud-risk", user],
+    queryFn: () => fetchRisk(),
+    enabled: admin,
   });
   const [filter, setFilter] = useState("all");
   const [from, setFrom] = useState("");
@@ -371,7 +379,12 @@ export function PaymentDashboard({ admin = false }: { admin?: boolean }) {
                     </p>
                     <p className="mt-1 max-w-56 text-xs text-muted-foreground">{r.hold_reason}</p>
                   </td>
-                  {admin && <td className="px-4 py-3 text-xs">{pubName(r.user_id)}</td>}
+                  {admin && (
+                    <td className="px-4 py-3 text-xs">
+                      {pubName(r.user_id)}
+                      <FraudRiskBadge risk={risks?.[r.user_id]} />
+                    </td>
+                  )}
                   <td className="px-4 py-3 font-mono">{money(r.amount)}</td>
                   <td className="px-4 py-3 uppercase">{r.method.replaceAll("_", " ")}</td>
                   <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">

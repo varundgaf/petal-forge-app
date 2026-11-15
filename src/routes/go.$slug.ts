@@ -1,13 +1,9 @@
 import { createHash } from "node:crypto";
 import { createFileRoute } from "@tanstack/react-router";
+import { inspectTraffic } from "@/lib/smartlinks/shield";
 
 const missing = () => new Response("SmartLink not found.", { status: 404 });
 
-function classifyUserAgent(value: string) {
-  if (/bot|crawler|spider|headless|curl|wget|python|httpclient/i.test(value)) return "bot";
-  if (/mobile|android|iphone|ipad/i.test(value)) return "mobile";
-  return "desktop";
-}
 
 function getNetwork(value: unknown): { provider_key: string; is_active: boolean } | null {
   const candidate = Array.isArray(value) ? value[0] : value;
@@ -40,7 +36,17 @@ export const Route = createFileRoute("/go/$slug")({
         if (!salt) return new Response("Service unavailable.", { status: 503 });
         const fingerprint = createHash("sha256").update(`${salt}:${ip}`).digest("hex");
         const userAgent = request.headers.get("user-agent") || "";
-        const userAgentClass = classifyUserAgent(userAgent);
+        const cf = ((request as unknown as { cf?: Record<string, unknown> }).cf ?? {}) as Record<string, unknown>;
+        const shield = inspectTraffic({
+          userAgent,
+          acceptLanguage: request.headers.get("accept-language"),
+          accept: request.headers.get("accept"),
+          asn: typeof cf.asn === "number" ? cf.asn : Number(request.headers.get("cf-asn")) || null,
+          asOrganization: typeof cf.asOrganization === "string" ? cf.asOrganization : null,
+          threatScore: typeof cf.threatScore === "number" ? cf.threatScore : null,
+          verifiedBot: (cf.botManagement as { verifiedBot?: boolean } | undefined)?.verifiedBot ?? null,
+        });
+        const userAgentClass = shield.userAgentClass;
         const since = new Date(Date.now() - 60_000).toISOString();
         const { count } = await supabaseAdmin
           .from("traffic_events")
@@ -49,8 +55,8 @@ export const Route = createFileRoute("/go/$slug")({
           .eq("ip_fingerprint", fingerprint)
           .gte("occurred_at", since);
         const excessive = (count ?? 0) >= 20;
-        const suspicious = userAgentClass === "bot" || excessive || !userAgent;
-        const reason = userAgentClass === "bot" ? "automated_user_agent" : excessive ? "rate_limit" : !userAgent ? "missing_user_agent" : null;
+        const suspicious = shield.block || excessive;
+        const reason = shield.reason ?? (excessive ? "rate_limit" : null);
 
         const referrer = request.headers.get("referer");
         let referrerHost: string | null = null;
@@ -69,7 +75,7 @@ export const Route = createFileRoute("/go/$slug")({
         });
 
         if (excessive) return new Response("Too many requests.", { status: 429, headers: { "Retry-After": "60" } });
-        if (userAgentClass === "bot" || !userAgent) return new Response("Automated traffic is not allowed.", { status: 403 });
+        if (shield.block) return new Response("Access denied: proxy, VPN or automated traffic is not permitted.", { status: 403, headers: { "Cache-Control": "no-store" } });
         const { getSmartLinkProvider } = await import("@/lib/smartlinks/adsterra.server");
         const destination = getSmartLinkProvider(network.provider_key).buildRedirectUrl(link.destination_url, link.placement_sub_id);
         return new Response(null, {

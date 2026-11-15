@@ -1,0 +1,10 @@
+import { expect, test } from "bun:test";
+import { inspectTraffic, riskLevel } from "./shield.ts";
+const real = { userAgent: "Mozilla/5.0 (Linux; Android 14) Chrome/130 Mobile", acceptLanguage: "en-US", accept: "text/html" };
+test("real mobile visitor is allowed", () => expect(inspectTraffic(real).block).toBe(false));
+test("DigitalOcean datacenter IP is blocked", () => expect(inspectTraffic({ ...real, asn: 14061 }).reason).toBe("proxy_datacenter"));
+test("VPN provider organization is blocked", () => expect(inspectTraffic({ ...real, asOrganization: "M247 Europe SRL" }).block).toBe(true));
+test("headless browser is blocked", () => expect(inspectTraffic({ ...real, userAgent: "HeadlessChrome/120" }).block).toBe(true));
+test("missing Accept-Language is blocked", () => expect(inspectTraffic({ ...real, acceptLanguage: null }).reason).toBe("headless_browser"));
+test("10% proxy traffic is high risk", () => expect(riskLevel(100, 10, 0, 0, 0.9)).toBe("high"));
+test("clean traffic is low risk", () => expect(riskLevel(100, 0, 1, 0, 0.9)).toBe("low"));

@@ -15,3 +15,4 @@
 - Financial lifecycle operations run in service-role-only PostgreSQL transactions reached through authenticated server functions; actor roles are checked again inside SQL to prevent privilege escalation and partial financial changes.
 - Financial batches ingest website-linked reports and API-provenance SmartLink earnings only from policy activation onward; copied, unassigned and historical demo earnings remain outside payable balances to prevent double counting or fabricated liabilities.
 - Reuse existing payments, notifications and audit_logs for the financial lifecycle; immutable payment events preserve ledger transitions and reversals without duplicating legacy records.
+- SmartLink redirects block datacenter/VPN networks and headless browsers before Adsterra; admin payouts show a fraud-risk badge (why: stop proxy-farmed weekly payouts).
