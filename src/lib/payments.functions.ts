@@ -4,6 +4,13 @@ import { z } from "zod";
 import type { PaymentSnapshot } from "./payment-types";
 import { validatePayoutAmount } from "./payments/amount";
 
+export const getPublicPaymentPolicy = createServerFn({ method: "GET" }).handler(async () => {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin.rpc("payment_policy_current");
+  if (error) throw new Error(error.message);
+  return data as unknown as PaymentSnapshot["policy"];
+});
+
 export const getPaymentSnapshot = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { admin?: boolean }) =>

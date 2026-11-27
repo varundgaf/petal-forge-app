@@ -1,15 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { PolicyContent } from "@/components/dashboard/PaymentPolicy";
 import { paymentHead, type PaymentPolicy } from "@/lib/payment-types";
+import { getPublicPaymentPolicy } from "@/lib/payments.functions";
 
 const policyOptions = {
   queryKey: ["public-payment-policy"],
   queryFn: async () => {
-    const { data, error } = await supabase.from("publisher_payment_policy").select("*").single();
-    if (error) throw new Error(error.message);
+    const data = await getPublicPaymentPolicy();
     return data as unknown as PaymentPolicy;
   },
 };

@@ -55,7 +55,7 @@ function RegisterPage() {
           data: {
             name: form.name,
             company: form.company,
-            role: form.role,
+            role: form.role === "advertiser" ? "advertiser" : "publisher",
           },
         },
       });

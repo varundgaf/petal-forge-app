@@ -552,7 +552,22 @@ export const upsertRevenue = createServerFn({ method: "POST" })
   }) => d)
   .handler(async ({ context, data }) => {
     await assertAdmin(context);
+    if (data.user_id === context.userId) {
+      throw new Error("Administrators cannot record or modify revenue for their own account.");
+    }
+    if (!Number.isFinite(data.revenue) || data.revenue < 0) {
+      throw new Error("Revenue must be a valid non-negative number.");
+    }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: targetAdmin } = await supabaseAdmin
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", data.user_id)
+      .eq("role", "admin")
+      .maybeSingle();
+    if (targetAdmin) {
+      throw new Error("Revenue records cannot be assigned to administrator accounts.");
+    }
     const row: any = {
       user_id: data.user_id,
       site_id: data.site_id ?? null,
@@ -565,6 +580,15 @@ export const upsertRevenue = createServerFn({ method: "POST" })
       country: data.country ?? null,
     };
     if (data.id) {
+      const { data: existing, error: existingErr } = await supabaseAdmin
+        .from("revenue_events")
+        .select("user_id")
+        .eq("id", data.id)
+        .maybeSingle();
+      if (existingErr) throw new Error(existingErr.message);
+      if (existing?.user_id === context.userId) {
+        throw new Error("Administrators cannot modify revenue records for their own account.");
+      }
       const { error } = await supabaseAdmin.from("revenue_events").update(row).eq("id", data.id);
       if (error) throw new Error(error.message);
       await logAction(context.userId, "revenue.update", "revenue_event", data.id, row);
@@ -594,7 +618,19 @@ export const bulkImportRevenue = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     await assertAdmin(context);
     if (!data.rows?.length) return { ok: true, inserted: 0 };
+    if (data.rows.some((r) => r.user_id === context.userId)) {
+      throw new Error("Administrators cannot import revenue for their own account.");
+    }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const uniqueUserIds = Array.from(new Set(data.rows.map((r) => r.user_id)));
+    const { data: adminTargets } = await supabaseAdmin
+      .from("user_roles")
+      .select("user_id")
+      .in("user_id", uniqueUserIds)
+      .eq("role", "admin");
+    if (adminTargets && adminTargets.length > 0) {
+      throw new Error("Revenue imports cannot target administrator accounts.");
+    }
     const clean = data.rows.map((r) => ({
       user_id: r.user_id,
       site_id: r.site_id ?? null,

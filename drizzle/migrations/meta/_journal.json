@@ -71,6 +71,20 @@
       "when": 1794658588570,
       "tag": "0009_add_payout_membership_plans",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795808346150,
+      "tag": "0010_security_harden_roles_profiles_sites_policy",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795808383709,
+      "tag": "0011_security_guard_triggers_invoker",
+      "breakpoints": true
     }
   ]
 }
