@@ -97,6 +97,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:site", content: "@adprofitly" },
       { name: "twitter:title", content: "AdProfitly — Enterprise Ad Monetization Platform" },
       { name: "twitter:description", content: "Real-time revenue analytics, campaign management, and Adsterra integration for publishers and advertisers. Enterprise-grade AdTech in one console." },
+      { name: "google-site-verification", content: "RMIloRdBMBGbZIB2-wtVctV6Sfx3CZVXl0i1XfeZYjI" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
